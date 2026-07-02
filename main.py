@@ -336,7 +336,7 @@ class GiveMeHumanTimeClick():
         # по идее если последний клик был давно (минуты) то надо бы делать клик подлинее...
         delay = random.gauss((self.min_delay+self.min_delay)/2, self.sigma)
         pause = time.time() - self.lastClickTime
-        logger.log("SUBTRACE",f"последний клик был {pause:.2f} секунд назад")
+        # logger.log("SUBTRACE",f"последний клик был {pause:.2f} секунд назад")
         if pause > 311:
             delay = delay * 1.21
         elif pause > 0.1 and pause < 5:
@@ -346,7 +346,7 @@ class GiveMeHumanTimeClick():
             delay = random.uniform(self.min_delay, self.max_delay)
         if delay > self.max_delay*1.27:
             delay = random.uniform(self.min_delay, self.max_delay)
-        logger.log("SUBTRACE",f"Задержка перед кликом: {delay:.2f} секунд")
+        # logger.log("SUBTRACE",f"Задержка перед кликом: {delay:.2f} секунд")
         return(delay)
 
 def MegaClick(FindingCoord, ClickCoord, max_val, WorkingName, 
@@ -397,13 +397,13 @@ BetterСutoffBorders = (122, 145, 322, 345)# left, top, right, bottom
 # пока через глобальную переменную, потом посмотрим //это координаты внутренного круга... проблема осложнена тем активны ли нижние панели прокачки или нет
 # width, height = 473, 801 # размеры центрального круга в текущем окне, переделать на автоматическое определение размеров круга в окне -- оно мне вообще надо??
 SecondCutoffBorder = (77 , 5, 126, 52) # на эти координаты я буду резать для поиска на уже повернутом скрине
-SearchAdArea = (4, 300, 114, 750)
+SearchAdArea = (4, 285, 114, 750)
 # (9, 355) на (109, 690) - макс и мин координаты найденных баннеров, всё поле 490 на 832 предположительно
 SearchMenuAdArea = (2, 122, 100, 180) # область поиска баннера в меню
 # Скриншот его в LookingImages\LookingImage2.png, там он в левом верхнем углу
-SearchFinalArea = (25,589, 25+386, 589+81+20) # область поиска финального баннера
-SearchButtonBattleArea = (108, 639, 108+222, 639+74) # область поиска кнопки "Бой" на экране
-
+SearchFinalArea = (15, 576, 15+424, 576+110) # область поиска финального баннера
+SearchButtonBattleArea = (88, 569, 88+282, 569+174) # область поиска кнопки "Бой" на экране
+SearchFinalADArea = (6, 215, 6+446, 215+442) # область баннера финальной рекламы 
 
 # Загрузим скриншот рекламного баннера
 template1 = cv2.imread('LookingImages\\LookingImage1.png')
@@ -425,11 +425,15 @@ template4 = cv2.cvtColor(template4, cv2.COLOR_RGB2BGR)
 
 # Загрузим скриншот клавиши начала забега
 template5 = cv2.imread('LookingImages\\LookingImage5.png')
-template5H, template5W = template4.shape[:-1] # высота и ширина шаблона
+template5H, template5W = template5.shape[:-1] # высота и ширина шаблона
 template5 = np.array(template5)
 template5 = cv2.cvtColor(template5, cv2.COLOR_RGB2BGR)
-# юзаем только template4, нефиг разводить лишние данные
 
+# Загрузим скриншот крестика закрытия рекламы
+template6 = cv2.imread('LookingImages\\LookingImage6.png')
+template6H, template6W = template6.shape[:-1] # высота и ширина шаблона
+template6 = np.array(template6)
+template6 = cv2.cvtColor(template6, cv2.COLOR_RGB2BGR)
 
 window_title = "BlueStacks App Player 1" # заголовок окна, который нужно найти, чтобы брать скриншоты
 
@@ -458,7 +462,6 @@ CurrentTime= datetime.datetime.now()
 CurrentTimeStr = datetime.datetime.now().strftime("%Y %m %d-%H-%M-%S %f")[:-3]# time.strftime("%Y%m%d-%H%M%S")
 delta10s = datetime.timedelta(seconds=10)
 delta30s = datetime.timedelta(seconds=30)
-EndRoundTime = datetime.datetime.now()
 LastWindowsActivateTime = datetime.datetime.now()
 AcivateWindowCounter = 0
 DetectingTime = datetime.datetime.now()
@@ -466,7 +469,11 @@ FoundBlockTime = datetime.datetime.now()
 FoundAdTime = datetime.datetime.now()
 FoundFinalTime = datetime.datetime.now()
 RoundEnds = False
-СurrentPosX, СurrentPosY = pyautogui.position() 
+СurrentPosX, СurrentPosY = pyautogui.position()
+
+TimeDelayBetweenRounds = datetime.timedelta(minutes=random.randint(11, 19), seconds=random.randint(0, 59)) # рандомная задержка между раундами от 5 до 15 минут, чтобы не быть совсем уж как робот
+
+logger.info(f"Программа запущена, в {CurrentTimeStr} время...")
 
 while active:
 
@@ -475,15 +482,30 @@ while active:
     CurrentTimeStr = datetime.datetime.now().strftime("%Y %m %d-%H-%M-%S %f")[:-3] # time.strftime("%Y%m%d-%H%M%S")
 
     # маленькое управление программой, выйти 
-    if keyboard.is_pressed('F9'):
-        active = False
-        logger.info("Программа завершена по нажатию клавиши 'F9'")
-        continue
+    if keyboard.is_pressed('shift+F9'):
+        if keyboard.is_pressed('ctrl+shift+F9'):
+            try:
+                # Ручная активация через Win32 API
+                win32gui.ShowWindow(active_window._hWnd, 9)  # SW_RESTORE
+                win32gui.MoveWindow(active_window._hWnd, 1115, 0, 488, 827, True)
+                # shell = win32com.client.Dispatch("WScript.Shell")
+                # shell.SendKeys('%')
+                pyautogui.press('alt') 
+                win32gui.SetForegroundWindow(active_window._hWnd)
+            except Exception as e:
+                # print(f"Не удалось установить окно на передний план: {e}")
+                logger.debug(f"Не удалось установить окно на передний план: {e}")
+                # exit()
+        else:
+            active = False
+            logger.info("Программа завершена по нажатию клавиш 'shift+F9'")
+            continue
 
     #маленькое управление программой, отжим фокуса, если вручную поймал блок 2 кристалла 
     if keyboard.is_pressed('o'):
         SomethingFound = False
         FoundCounter = 0; FoundCounterAd = 0; FoundCounterBlock = 0  # noqa: E702
+
 
     # активируем окно, если что-то найдено
     if (SomethingFound and not WindowVisible) or (SomethingFound and FoundCounter >= 180):
@@ -550,8 +572,11 @@ while active:
         Main_Screenshot.save(f"Logs\\Screenshot_{CurrentTimeStr}.png")
         logger.info("Скриншоты будут сохранены по нажатию клавиши F8")
         NeedDebugScreenShots = True
+        if keyboard.is_pressed('shift+F8'):
+            NeedDebugRotatedScreenShots = True
     else:
         NeedDebugScreenShots = False
+        NeedDebugRotatedScreenShots = False
 
     Screenshot = СutoffScreenShot(Main_Screenshot)
 
@@ -577,13 +602,13 @@ while active:
         Screenshot.save(f"Logs\\Cutted_screen_{CurrentTimeStr}.png")
     Scr_width, Scr_height = Screenshot.size
     Screenshot = np.array(Screenshot)
-    AngleStep = 13
+    AngleStep = 7
     with logger.catch(f"Ошибка при поиске с поворотом"):  # noqa: F541
         for angle in range(0, 360, AngleStep):
             # Повернуть изображение на заданный угол
             M = cv2.getRotationMatrix2D((Scr_width // 2, Scr_height // 2), -angle, 1)
             rotated_Screenshot = cv2.warpAffine(Screenshot, M, (Scr_width, Scr_height))
-            if NeedDebugScreenShots:
+            if NeedDebugRotatedScreenShots:
                 cv2.imwrite(f'Logs\\result{CurrentTimeStr} rot {angle}.png', rotated_Screenshot)
             # Ищем шаблон на скриншоте
             rotated_gropped_Screenshot = Image.fromarray(rotated_Screenshot)
@@ -591,7 +616,7 @@ while active:
             rotated_gropped_Screenshot = np.array(rotated_gropped_Screenshot)
             min_val, max_val, top_left, bottom_right = TryToFindImageCCORR(template3_work,rotated_gropped_Screenshot)
 
-            if NeedDebugScreenShots:
+            if NeedDebugRotatedScreenShots:
                 cv2.imwrite(f'Logs\\result{CurrentTimeStr} {max_val:.2f} rot {angle}.png', rotated_gropped_Screenshot)   
 
             if max_val >= threshold_1:
@@ -686,8 +711,8 @@ while active:
             FoundCounterAd = FoundCounterAd-1 if FoundCounterAd > 0 else 0 # если баннер не найден, то уменьшаем счетчик, но не меньше 0
     FoundCounter = max(FoundCounterAd, FoundCounterBlock) #  
 
-    if True: #отладочное
-    # max(FoundAdTime, FoundBlockTime) + datetime.timedelta(minutes=15) < CurrentTime:
+    # проверка окончания раунда  
+    if CurrentTime - max(FoundAdTime, FoundBlockTime) > TimeDelayBetweenRounds:
         # если давно не было найдено ничего, то предполагаем что матч закончился и надо его закончить и запустить новый
         # проводим поиск закрывающего баннера чтобы не сомневаться 
     
@@ -698,42 +723,73 @@ while active:
         Screenshot_work = cv2.cvtColor(Screenshot_work, cv2.COLOR_RGB2BGR)
         with logger.catch(message=f"Ошибка при финального баннера"):  # noqa: F541
             min_val, max_val, top_left, bottom_right = TryToFindImageCCOEFF(template4, Screenshot_work)
-            threshold_4_1=0.77   # четкое совпадение, можно кликать
+            threshold_4_1=0.77 # четкое совпадение, можно кликать
             # а вот с финальным баннером проблема потому что я ищу разом 2 клавиши, а щелкать нужно по одной
             if max_val >= threshold_4_1:
                 x_pos_in_win = top_left[0] + template4W//2 + SearchFinalArea[0] + 105
                 y_pos_in_win = top_left[1] + template4H//2 + SearchFinalArea[1] 
+                # time.sleep(1.3+random.uniform(0.1, 2.3)) 
                 res = MegaClick((top_left, bottom_right), (x_pos_in_win, y_pos_in_win), max_val, "FinalBanner",
                     (Main_Screenshot, Screenshot, CurrentTimeStr, WindowVisible, active_windowXY, NeedDebugScreenShots),
                     (FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY)
                 )
                 FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY = res
+                time.sleep(1.9+random.uniform(0.1, 2.33)) 
                 RoundEnds = True
-                EndRoundTime = datetime.datetime.now()
-            else:
-                if RoundEnds and FoundFinalTime + delta30s < CurrentTime:
-                    # если матч закончился, то дадим себе 30 секунд на поиск нового рекламного баннера и запуск нового матча
-                    RoundEnds = False
-    RoundEnds = True
-    if RoundEnds and (datetime.datetime.now() - EndRoundTime > datetime.timedelta(minutes=4)):
-        # 1. ищем новый рекламный баннер (придется только 10 секунд)
+                TimeDelayBetweenRounds = datetime.timedelta(minutes=random.randint(11, 19), seconds=random.randint(0, 59)) # обновляем рандомость зарежки
+                # FoundFinalTime = datetime.datetime.now() #делается в мегаклике
+            # else:
+            #     if RoundEnds and FoundFinalTime + delta30s < CurrentTime:
+            #         # если матч закончился, то дадим себе 30 секунд на поиск нового рекламного баннера и запуск нового матча
+            #         RoundEnds = False
+    # RoundEnds = True
+
+    # иногда, изредка появляется реклама после игры... попробуем ее автоматически закрывать
+    if (RoundEnds and ((CurrentTime - FoundFinalTime) > datetime.timedelta(seconds=5))) or ((CurrentTime - max(FoundAdTime, FoundBlockTime)) > datetime.timedelta(minutes=21)):
+        SearchButtonFinaAdlScreenShot = Main_Screenshot.crop(SearchFinalADArea) 
+        if NeedDebugScreenShots:
+            SearchButtonFinaAdlScreenShot.save(f"Logs\\Cutted_SearchButtonFinaAdlScreenShot_{CurrentTimeStr}.png")
+        Screenshot_work = np.array(SearchButtonFinaAdlScreenShot)
+        Screenshot_work = cv2.cvtColor(Screenshot_work, cv2.COLOR_RGB2BGR)
+        with logger.catch(message=f"Ошибка при поиске клавиши закрытия финальной рекламы"):  # noqa: F541
+            min_val, max_val, top_left, bottom_right = TryToFindImageCCOEFF(template6, Screenshot_work)
+            threshold_6_1=0.75 # четкое совпадение, можно кликать
+            if max_val >= threshold_6_1:
+                x_pos_in_win = top_left[0] + template6W//2 + SearchFinalADArea[0]
+                y_pos_in_win = top_left[1] + template6H//2 + SearchFinalADArea[1] 
+                # time.sleep(1.3+random.uniform(0.1, 2.3)) 
+                res = MegaClick((top_left, bottom_right), (x_pos_in_win, y_pos_in_win), max_val, "FinalADArea",
+                    (Main_Screenshot, Screenshot, CurrentTimeStr, WindowVisible, active_windowXY, NeedDebugScreenShots),
+                    (FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY)
+                )
+                FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY = res
+                time.sleep(1.9+random.uniform(0.1, 2.33)) 
+                RoundEnds = True
+
+    
+    if (RoundEnds and ((CurrentTime - FoundFinalTime) > datetime.timedelta(minutes=5))) or ((CurrentTime - max(FoundAdTime, FoundBlockTime)) > datetime.timedelta(minutes=22)):
         # 2. Запускаем новый матч
-        Screenshot, Screenshot_work = CropAndPrepare(Main_Screenshot, SearchButtonBattleArea, NeedDebugScreenShots, CurrentTimeStr, "StarNewRun_ScreenShot")
-        with logger.catch(message=f"Ошибка при старта забега"):  # noqa: F541
+        Screenshot, Screenshot_work = CropAndPrepare(Main_Screenshot, SearchButtonBattleArea, True, "StarNewRun_ScreenShot", CurrentTimeStr)
+        with logger.catch(message=f"Ошибка при старте забега"):  # noqa: F541
             min_val, max_val, top_left, bottom_right = TryToFindImageCCOEFF(template5, Screenshot_work)
             threshold_5_1=0.77
             if max_val >= threshold_5_1:
                 x_pos_in_win = top_left[0] + template5W//2 + SearchButtonBattleArea[0]
                 y_pos_in_win = top_left[1] + template5H//2 + SearchButtonBattleArea[1] 
+                # time.sleep(0.5) 
                 res = MegaClick((top_left, bottom_right), (x_pos_in_win, y_pos_in_win), max_val, "StartButton",
                     (Main_Screenshot, Screenshot, CurrentTimeStr, WindowVisible, active_windowXY, NeedDebugScreenShots),
                     (FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY)
                 )
+                time.sleep(0.7) 
                 FoundCounter, FoundFinalTime, SomethingFound, СurrentPosX, СurrentPosY = res
                 RoundEnds = False
             else:
-                EndRoundTime = datetime.datetime.now()
-
+                FoundFinalTime = datetime.datetime.now()
+                # pass
+    else:
+        pass
+        # 1. ищем рекламный баннер в меню
 
 
 
